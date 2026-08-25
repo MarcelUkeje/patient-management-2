@@ -1,0 +1,8 @@
+# DELETE http://localhost:4000/patients/123e4567-e89b-12d3-a456-426614174000
+
+@gateway = http://lb-61e4e271.elb.localhost.localstack.cloud:4566
+@patient_id = 123e4567-e89b-12d3-a456-426614174000
+
+### DELETE an entity
+DELETE {{gateway}}/api/patients/{{patient_id}}
+Authorization: Bearer {{token}}

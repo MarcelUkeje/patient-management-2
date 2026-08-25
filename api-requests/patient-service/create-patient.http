@@ -1,0 +1,16 @@
+# POST http://localhost:4000/patients
+
+@gateway = http://lb-61e4e271.elb.localhost.localstack.cloud:4566
+
+### Create a new patient entity
+POST {{gateway}}/api/patients
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name" : "John Doe Kafka Marcel Test",
+  "email" : "kafka_test_marcel@gmail.com",
+  "address": "123 main street",
+  "dateOfBirth": "1995-09-09",
+  "registeredDate": "2024-11-28"
+}

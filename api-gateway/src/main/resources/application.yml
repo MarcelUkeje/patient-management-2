@@ -1,0 +1,91 @@
+server:
+  port: 4004
+
+springdoc:
+  swagger-ui:
+    urls:
+      - name: Patient Service
+        url: /api-docs/patients
+      - name: Auth Service
+        url: /api-docs/auth
+      - name: Appointment Service
+        url: /api-docs/appointments
+  api-docs:
+    path: /v3/api-docs
+
+auth:
+  service:
+    url: ${AUTH_SERVICE_URL:http://auth-service:4005/auth}
+
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          default-filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.burstCapacity: 5
+                redis-rate-limiter.replenishRate: 5
+                key-resolver: "#{@ipKeyResolver}"
+
+          routes:
+            - id: auth-service-route
+              uri: http://auth-service:4005
+              predicates:
+                - Path=/auth/**
+              filters:
+                - StripPrefix=1
+
+
+            - id: patient-service-route
+              uri: http://patient-service:4000
+              predicates:
+                - Path=/api/patients, /api/patients/**
+              filters:
+                - StripPrefix=1
+                - JwtValidation
+
+
+            - id: appointment-service-route
+              uri: http://appointment-service:4006
+              predicates:
+                - Path=/api/appointments, /api/appointments/**
+              filters:
+                - StripPrefix=1
+                - JwtValidation
+
+
+            - id: analytics-service-route
+              uri: http://analytics-service:4002
+              predicates:
+                - Path=/api/analytics/**
+              filters:
+                - StripPrefix=1
+                - JwtValidation
+
+
+            - id: api-docs-patient-route
+              uri: http://patient-service:4000
+              predicates:
+                - Path=/api-docs/patients
+              filters:
+                - RewritePath=/api-docs/patients,/v3/api-docs
+
+            - id: api-docs-auth-route
+              uri: http://auth-service:4005
+              predicates:
+                - Path=/api-docs/auth
+              filters:
+                - RewritePath=/api-docs/auth,/v3/api-docs
+
+            - id: api-docs-appointment-route
+              uri: http://appointment-service:4006
+              predicates:
+                - Path=/api-docs/appointments
+              filters:
+                - RewritePath=/api-docs/appointments,/v3/api-docs

@@ -1,0 +1,7 @@
+# GET http://localhost:4004/api/patients
+
+@gateway = http://lb-61e4e271.elb.localhost.localstack.cloud:4566
+
+### GET request to get all patients
+GET {{gateway}}/api/patients?page=1&size=10
+Authorization: Bearer {{token}}

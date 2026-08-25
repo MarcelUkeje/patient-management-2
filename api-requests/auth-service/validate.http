@@ -1,0 +1,7 @@
+# GET http://localhost:4005/auth/validate
+
+@gateway = http://lb-61e4e271.elb.localhost.localstack.cloud:4566
+
+### GET request to validate Token
+GET {{gateway}}/auth/validate
+Authorization: Bearer {{token}}

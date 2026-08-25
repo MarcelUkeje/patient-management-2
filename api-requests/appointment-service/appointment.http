@@ -1,0 +1,16 @@
+# @host = http://localhost:4004
+# GET http://localhost:4006/appointments?from=2026-08-01T00:00:00&to=2026-08-30T23:59:59
+
+@gateway = http://lb-61e4e271.elb.localhost.localstack.cloud:4566
+
+### Get Appointments For Seeded Data (May 2025)
+GET {{gateway}}/api/appointments?from=2025-05-01T00:00:00&to=2025-05-31T23:59:59
+Authorization: Bearer {{token}}
+
+### Get Appointments For August 2026
+GET {{gateway}}/api/appointments?from=2026-08-01T00:00:00&to=2026-08-30T23:59:59
+Authorization: Bearer {{token}}
+
+### Get Appointments For all of 2025 and 2026
+GET {{gateway}}/api/appointments?from=2025-01-01T00:00:00&to=2026-12-31T23:59:59
+Authorization: Bearer {{token}}

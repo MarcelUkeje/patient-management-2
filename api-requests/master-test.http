@@ -1,0 +1,108 @@
+@gateway = http://lb-61e4e271.elb.localhost.localstack.cloud:4566
+
+### ====================================================================
+### 1. AUTH SERVICE
+### ====================================================================
+
+### Login to get JWT Token
+# Copy the "token" value from the response and paste it into the @token variable below
+POST {{gateway}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "testuser@test.com",
+  "password": "password"
+}
+
+###
+@token = eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ0ZXN0dXNlckB0ZXN0LmNvbSIsInJvbGUiOiJBRE1JTiIsImlhdCI6MTc4NzIzMjk4OSwiZXhwIjoxNzg3MjY4OTg5fQ.4Gy8jBEMv-HEl18K6YDs27IRhRrokslMZe9Ixsue46kCuyV5p5LYXoRbu52wPjcO1XPn2CXYqjIm9kZUK6Wg2w
+
+### Validate Token
+GET {{gateway}}/auth/validate
+Authorization: Bearer {{token}}
+
+### ====================================================================
+### 2. PATIENT SERVICE
+### ====================================================================
+
+### Create Patient
+# This will trigger a Kafka event to create a billing account
+# Note down the ID of the created patient
+POST {{gateway}}/api/patients
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Okafor King",
+  "email": "king@example.com",
+  "address": "124 Island St, Igbuefon",
+  "dateOfBirth": "2005-11-29",
+  "registeredDate": "2026-08-20"
+}
+
+### Get All Patients
+GET {{gateway}}/api/patients?page=1&size=20&sort=asc&sortField=name
+Authorization: Bearer {{token}}
+
+###
+@patient_id = b2f6d2f9-26f4-4bfa-b165-03dfdeb5613d
+
+### Update Patient
+PUT {{gateway}}/api/patients/{{patient_id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Alice Johnson",
+  "email": "alice.johnson@example.com",
+  "address": "789 Oak St, Capital City",
+  "dateOfBirth": "1978-04-12",
+  "registeredDate": "2026-08-19"
+  
+}
+
+### Delete Patient
+DELETE {{gateway}}/api/patients/{{patient_id}}
+Authorization: Bearer {{token}}
+
+### ====================================================================
+### 3. APPOINTMENT SERVICE
+### ====================================================================
+
+### Create an Appointment
+# Uses the API Gateway route /api/appointments
+POST {{gateway}}/api/appointments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "patientId": "{{patient_id}}",
+  "startTime": "2026-08-25T10:00:00",
+  "endTime": "2026-08-25T11:00:00",
+  "reason": "Physio Checkup"
+}
+
+### Get Appointments By Date Range
+# Uses the API Gateway route /api/appointments
+GET {{gateway}}/api/appointments?from=2026-08-01T00:00:00&to=2026-08-30T23:59:59
+Authorization: Bearer {{token}}
+
+### ====================================================================
+### 4. BILLING SERVICE & ANALYTICS SERVICE
+### ====================================================================
+# Note: Billing Service and Analytics Service do not expose REST endpoints.
+# - Billing Service provides a gRPC endpoint on port 9001 and consumes Kafka events.
+# - Analytics Service consumes Kafka events to track platform metrics.
+# 
+# How to test:
+# 1. Create a Patient using the endpoint above.
+# 2. Check the logs of the billing-service to see the consumed event:
+#    aws --endpoint-url=http://127.0.0.1:4566 logs filter-log-events --log-group-name /ecs/billing-service
+# 3. Check the logs of the analytics-service to see the consumed event:
+#    aws --endpoint-url=http://127.0.0.1:4566 logs filter-log-events --log-group-name /ecs/analytics-service
+
+### ====================================================================
+### 5. SWAGGER DOCUMENTATION
+### ====================================================================
+# You can view all endpoints visually via the Gateway Swagger UI:
+# http://localhost:4004/swagger-ui.html

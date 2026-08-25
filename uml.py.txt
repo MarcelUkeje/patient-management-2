@@ -1,0 +1,987 @@
+
+python3 << 'PYEOF'
+from PIL import Image, ImageDraw, ImageFont
+import math
+
+W, H = 1500, 1100
+FONT_PATH = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
+FONT_BOLD = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+MONO = "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf"
+
+def lf(size, bold=False, mono=False):
+    try:
+        return ImageFont.truetype(MONO if mono else (FONT_BOLD if bold else FONT_PATH), size)
+    except:
+        return ImageFont.load_default()
+
+img = Image.new('RGB', (W, H), '#fafafa')
+draw = ImageDraw.Draw(img)
+
+# Title
+draw.rectangle([0,0,W,48], fill='#1a1a2e')
+draw.text((W//2, 24), "NDICHOW - Sequence Diagram (Order Lifecycle)", fill='white', font=lf(19,bold=True), anchor='mm')
+
+ACTORS = ['Customer', 'Web/App\nFrontend', 'API\nGateway', 'Order\nService', 'Payment\nService', 'Restaurant\nService', 'Delivery\nService', 'Notification\nService']
+ACTOR_COLORS = ['#2980b9','#27ae60','#8e44ad','#e74c3c','#f39c12','#16a085','#7f8c8d','#2c3e50']
+N = len(ACTORS)
+ACTOR_Y = 55
+BOX_W = 110; BOX_H = 44
+LIFELINE_Y_START = ACTOR_Y + BOX_H
+LIFELINE_Y_END = H - 30
+STEP = (W - 80) // N
+actor_x = [50 + STEP//2 + i*STEP for i in range(N)]
+
+# Draw actor boxes
+for i, (name, color) in enumerate(zip(ACTORS, ACTOR_COLORS)):
+    x = actor_x[i]
+    draw.rounded_rectangle([x-BOX_W//2, ACTOR_Y, x+BOX_W//2, ACTOR_Y+BOX_H], radius=6, fill=color, outline='#1a1a2e', width=2)
+    parts = name.split('\n')
+    for j, p in enumerate(parts):
+        offset = (j - (len(parts)-1)/2) * 15
+        draw.text((x, ACTOR_Y+BOX_H//2+offset), p, fill='white', font=lf(11,bold=True), anchor='mm')
+
+# Lifelines
+for x in actor_x:
+    for yy in range(LIFELINE_Y_START, LIFELINE_Y_END, 12):
+        draw.line([(x, yy), (x, min(yy+7, LIFELINE_Y_END))], fill='#aaa', width=1)
+
+# Activation boxes
+def activation(ax, y1, y2, color='#d6eaf8'):
+    draw.rectangle([ax-8, y1, ax+8, y2], fill=color, outline='#2c3e50', width=2)
+
+# Message arrows
+def msg(x1, x2, y, label, style='sync', ret=False, color='#1a1a2e'):
+    if style == 'async':
+        # dashed
+        dx=x2-x1; steps=max(int(abs(dx)/8),1)
+        for i in range(0,steps,2):
+            sx=x1+dx*i/steps; ex=x1+dx*min(i+1,steps)/steps
+            draw.line([(sx,y),(ex,y)],fill='#7f8c8d',width=1)
+    else:
+        draw.line([(x1,y),(x2,y)],fill=color,width=2)
+    
+    # Arrow
+    angle = math.atan2(0, x2-x1)
+    sz = 9
+    ax1=x2-sz*math.cos(angle-0.45); ay1=y-sz*math.sin(angle-0.45)
+    ax2=x2-sz*math.cos(angle+0.45); ay2=y-sz*math.sin(angle+0.45)
+    if ret:
+        draw.polygon([(x2,y),(ax1,ay1),(ax2,ay2)], outline=color, fill='white')
+    else:
+        draw.polygon([(x2,y),(ax1,ay1),(ax2,ay2)], fill=color)
+    
+    # Label
+    mx=(x1+x2)//2
+    lbl_x = mx; lbl_y = y-10
+    txt_bg_w = len(label)*6+10
+    draw.rectangle([lbl_x-txt_bg_w//2, lbl_y-11, lbl_x+txt_bg_w//2, lbl_y+2], fill='#fafafa', outline=None)
+    draw.text((lbl_x, lbl_y), label, fill='#1a1a2e', font=lf(10), anchor='mm')
+
+def note_box(x, y, text, w=140, h=36):
+    draw.rectangle([x, y-h//2, x+w, y+h//2], fill='#fffde7', outline='#f9a825', width=2)
+    draw.polygon([(x+w-12,y-h//2),(x+w,y-h//2+12),(x+w,y-h//2)], fill='#f9a825')
+    parts = text.split('\n')
+    for i,p in enumerate(parts):
+        offset=(i-(len(parts)-1)/2)*13
+        draw.text((x+w//2, y+offset), p, fill='#333', font=lf(10), anchor='mm')
+
+def ref_box(x1, x2, y, h, label):
+    draw.rectangle([x1, y, x2, y+h], fill='#e8f8f5', outline='#1abc9c', width=2)
+    draw.rectangle([x1, y, x1+50, y+16], fill='#1abc9c')
+    draw.text((x1+25, y+8), "ref", fill='white', font=lf(10,bold=True), anchor='mm')
+    draw.text(((x1+x2)//2, y+h//2+5), label, fill='#1a1a2e', font=lf(11,bold=True), anchor='mm')
+
+C=actor_x[0]; FE=actor_x[1]; GW=actor_x[2]; OS=actor_x[3]; PS=actor_x[4]; RS=actor_x[5]; DS=actor_x[6]; NS=actor_x[7]
+
+# Activation regions
+y = LIFELINE_Y_START
+
+# --- Sequence steps ---
+y += 15
+activation(FE, y, y+480, '#d5f5e3')
+activation(GW, y+30, y+440, '#f5eef8')
+activation(OS, y+50, y+200, '#fadbd8')
+activation(PS, y+210, y+380, '#fef9e7')
+activation(RS, y+280, y+440, '#d5f5e3')
+activation(DS, y+450, y+700, '#f0f0f0')
+activation(NS, y+300, y+650, '#e8f8f5')
+
+# 1. Login
+msg(C, FE, y, "1. Open App / Login Request")
+msg(FE, GW, y+25, "2. POST /auth/login")
+msg(GW, OS, y+50, "3. Validate Credentials")
+msg(OS, GW, y+75, "4. Return JWT Token", ret=True, style='async', color='#7f8c8d')
+msg(GW, FE, y+100, "5. 200 OK + Token", ret=True, style='async', color='#7f8c8d')
+msg(FE, C, y+125, "6. Display Dashboard", ret=True, style='async', color='#7f8c8d')
+
+# 2. Browse & Add to Cart
+y2 = y+155
+msg(C, FE, y2, "7. Browse Restaurants")
+msg(FE, GW, y2+25, "8. GET /restaurants")
+msg(GW, RS, y2+50, "9. fetchRestaurants()")
+msg(RS, GW, y2+75, "10. Restaurant list + Menus", ret=True, style='async', color='#7f8c8d')
+msg(GW, FE, y2+100, "11. 200 OK + Data", ret=True, style='async', color='#7f8c8d')
+msg(C, FE, y2+125, "12. addItemToCart(itemId, qty)")
+msg(FE, GW, y2+150, "13. POST /cart/add")
+msg(GW, FE, y2+175, "14. Cart Updated", ret=True, style='async', color='#7f8c8d')
+
+# 3. Place Order
+y3 = y2+215
+note_box(C-70, y3, "Customer\nconfirms order", w=130)
+msg(C, FE, y3, "15. Confirm & Place Order")
+msg(FE, GW, y3+25, "16. POST /orders/create")
+msg(GW, OS, y3+50, "17. createOrder(cartData)")
+activation(OS, y3+50, y3+110, '#fadbd8')
+msg(OS, GW, y3+90, "18. orderId + total", ret=True, style='async', color='#7f8c8d')
+msg(GW, FE, y3+115, "19. Order Created (Pending)", ret=True, style='async', color='#7f8c8d')
+
+# 4. Payment
+y4 = y3+145
+msg(C, FE, y4, "20. Enter Payment Details")
+msg(FE, GW, y4+25, "21. POST /payments/initiate")
+msg(GW, PS, y4+50, "22. processPayment(orderId, amount)")
+activation(PS, y4+50, y4+130, '#fef9e7')
+msg(PS, GW, y4+95, "23. Payment Success/Fail", ret=True, style='async', color='#7f8c8d')
+msg(GW, OS, y4+120, "24. updateOrderStatus(Paid)")
+msg(OS, NS, y4+145, "25. sendNotification(customer, paid)")
+msg(GW, FE, y4+165, "26. Payment Confirmed", ret=True, style='async', color='#7f8c8d')
+msg(FE, C, y4+190, "27. Show Receipt", ret=True, style='async', color='#7f8c8d')
+
+# 5. Restaurant processing
+y5 = y4+215
+msg(OS, RS, y5, "28. notifyRestaurant(orderId)")
+msg(NS, RS, y5+25, "29. Push Notification")
+msg(RS, OS, y5+50, "30. acceptOrder(orderId)", ret=False)
+msg(RS, NS, y5+75, "31. notifyCustomer(accepted)")
+msg(NS, C, y5+100, "32. Order Accepted Notification", style='async')
+
+# 6. Delivery
+y6 = y5+135
+msg(OS, DS, y6, "33. createDelivery(orderId)")
+msg(DS, DS, y6+25, "34. assignAgent()")
+activation(DS, y6+25, y6+85, '#f0f0f0')
+msg(DS, NS, y6+60, "35. notifyAgent(deliveryDetails)")
+msg(NS, C, y6+85, "36. Agent Assigned + ETA", style='async')
+msg(DS, OS, y6+110, "37. updateStatus(En Route)")
+msg(OS, FE, y6+135, "38. orderStatus update")
+msg(DS, OS, y6+160, "39. updateStatus(Delivered)")
+msg(OS, NS, y6+185, "40. notifyCustomer(delivered)")
+msg(NS, C, y6+210, "41. Delivery Confirmed!", style='async', color='#27ae60')
+
+# End note
+note_box(C-70, y6+245, "Customer\nrates & reviews", w=140)
+msg(C, FE, y6+245, "42. Submit Rating")
+msg(FE, GW, y6+270, "43. POST /reviews")
+msg(GW, RS, y6+295, "44. saveReview()")
+
+img.save('sequence.png', dpi=(200,200))
+print("Sequence diagram saved")
+PYEOF
+
+
+python3 << 'PYEOF'
+from PIL import Image, ImageDraw, ImageFont
+import math
+
+W, H = 1500, 1050
+FONT_PATH = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
+FONT_BOLD = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+MONO = "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf"
+
+def lf(size, bold=False, mono=False):
+    try:
+        return ImageFont.truetype(MONO if mono else (FONT_BOLD if bold else FONT_PATH), size)
+    except:
+        return ImageFont.load_default()
+
+img = Image.new('RGB', (W, H), '#f8f9fa')
+draw = ImageDraw.Draw(img)
+
+draw.rectangle([0,0,W,50], fill='#1a1a2e')
+draw.text((W//2,25),"NDICHOW Food Ordering App - Entity Relationship (ER) Diagram", fill='white', font=lf(20,bold=True), anchor='mm')
+
+# Entity: draw a table-style entity box with header + attrs
+def entity(x, y, name, pk, attrs, w=220, color='#1a5276'):
+    line_h = 22
+    total_lines = 1 + len(attrs)  # pk + attrs
+    body_h = line_h + (len(attrs))*line_h + 12
+    header_h = 36
+    total_h = header_h + body_h
+
+    # Header
+    draw.rectangle([x, y, x+w, y+header_h], fill=color, outline='#1a1a2e', width=2)
+    draw.text((x+w//2, y+header_h//2), name, fill='white', font=lf(13,bold=True), anchor='mm')
+
+    # Body
+    draw.rectangle([x, y+header_h, x+w, y+total_h], fill='white', outline='#1a1a2e', width=2)
+    # PK
+    draw.rectangle([x+1, y+header_h+2, x+w-1, y+header_h+line_h+4], fill='#d6eaf8', outline=None)
+    draw.text((x+8, y+header_h+6), f"PK  {pk}", fill='#1a1a2e', font=lf(11,mono=True))
+    draw.line([(x+1,y+header_h+line_h+4),(x+w-1,y+header_h+line_h+4)], fill='#ccc', width=1)
+    
+    for i, attr in enumerate(attrs):
+        yy = y+header_h+line_h+6 + i*line_h
+        if attr.startswith('FK'):
+            draw.text((x+8, yy+2), attr, fill='#8e44ad', font=lf(11,mono=True))
+        else:
+            draw.text((x+8, yy+2), '    '+attr, fill='#333', font=lf(11,mono=True))
+        if i < len(attrs)-1:
+            draw.line([(x+1,yy+line_h),(x+w-1,yy+line_h)], fill='#eee', width=1)
+
+    cx = x + w//2
+    cy_top = y
+    cy_bot = y + total_h
+    cx_left = x
+    cx_right = x + w
+    cy_mid = y + total_h // 2
+    return {'top':(cx,cy_top),'bot':(cx,cy_bot),'left':(cx_left,cy_mid),'right':(cx_right,cy_mid),'h':total_h,'y2':y+total_h}
+
+def rel_line(p1, p2, label='', card1='', card2='', color='#2c3e50'):
+    x1,y1=p1; x2,y2=p2
+    draw.line([(x1,y1),(x2,y2)],fill=color,width=2)
+    # Cardinality markers
+    if card1:
+        angle=math.atan2(y2-y1,x2-x1)
+        draw.text((x1+18*math.cos(angle)+10, y1+18*math.sin(angle)-14), card1, fill='#c0392b', font=lf(12,bold=True), anchor='mm')
+    if card2:
+        angle=math.atan2(y1-y2,x1-x2)
+        draw.text((x2+18*math.cos(angle)+10, y2+18*math.sin(angle)-14), card2, fill='#c0392b', font=lf(12,bold=True), anchor='mm')
+    if label:
+        mx=(x1+x2)//2; my=(y1+y2)//2
+        draw.rectangle([mx-40,my-12,mx+40,my+4],fill='#f8f9fa',outline=None)
+        draw.text((mx,my-4), label, fill='#8e44ad', font=lf(11,bold=True), anchor='mm')
+
+# Entities with positions
+pos = {}
+
+pos['USER'] = entity(50, 80, "USER", "user_id: VARCHAR(36)", [
+    "    name: VARCHAR(100)",
+    "    email: VARCHAR(100)",
+    "    phone: VARCHAR(20)",
+    "    password_hash: VARCHAR",
+    "    role: ENUM(customer,admin)",
+    "    created_at: TIMESTAMP",
+    "    is_active: BOOLEAN",
+], w=230, color='#1a5276')
+
+pos['CUSTOMER'] = entity(50, 420, "CUSTOMER", "customer_id: VARCHAR(36)", [
+    "FK  user_id: VARCHAR(36)",
+    "    loyalty_points: INTEGER",
+    "    default_address: TEXT",
+    "    preferred_payment: ENUM",
+    "    created_at: TIMESTAMP",
+], w=230, color='#154360')
+
+pos['RESTAURANT'] = entity(340, 80, "RESTAURANT", "restaurant_id: VARCHAR(36)", [
+    "FK  owner_user_id: VARCHAR(36)",
+    "    name: VARCHAR(150)",
+    "    cuisine_type: VARCHAR(80)",
+    "    address: TEXT",
+    "    latitude: DECIMAL(9,6)",
+    "    longitude: DECIMAL(9,6)",
+    "    rating: DECIMAL(2,1)",
+    "    open_hours: JSON",
+    "    is_active: BOOLEAN",
+], w=240, color='#145a32')
+
+pos['MENU_ITEM'] = entity(340, 490, "MENU_ITEM", "item_id: VARCHAR(36)", [
+    "FK  restaurant_id: VARCHAR(36)",
+    "    name: VARCHAR(150)",
+    "    description: TEXT",
+    "    price: DECIMAL(10,2)",
+    "    category: VARCHAR(80)",
+    "    image_url: VARCHAR",
+    "    is_available: BOOLEAN",
+], w=240, color='#145a32')
+
+pos['CART'] = entity(640, 80, "CART", "cart_id: VARCHAR(36)", [
+    "FK  customer_id: VARCHAR(36)",
+    "FK  restaurant_id: VARCHAR(36)",
+    "    created_at: TIMESTAMP",
+    "    updated_at: TIMESTAMP",
+], w=235, color='#6c3483')
+
+pos['CART_ITEM'] = entity(640, 330, "CART_ITEM", "cart_item_id: VARCHAR(36)", [
+    "FK  cart_id: VARCHAR(36)",
+    "FK  item_id: VARCHAR(36)",
+    "    quantity: INTEGER",
+    "    unit_price: DECIMAL(10,2)",
+    "    notes: TEXT",
+], w=235, color='#6c3483')
+
+pos['ORDER'] = entity(940, 80, "ORDER", "order_id: VARCHAR(36)", [
+    "FK  customer_id: VARCHAR(36)",
+    "FK  restaurant_id: VARCHAR(36)",
+    "    status: ENUM",
+    "    total_amount: DECIMAL(10,2)",
+    "    delivery_address: TEXT",
+    "    delivery_fee: DECIMAL(10,2)",
+    "    notes: TEXT",
+    "    created_at: TIMESTAMP",
+    "    updated_at: TIMESTAMP",
+], w=250, color='#922b21')
+
+pos['ORDER_ITEM'] = entity(940, 490, "ORDER_ITEM", "order_item_id: VARCHAR(36)", [
+    "FK  order_id: VARCHAR(36)",
+    "FK  item_id: VARCHAR(36)",
+    "    quantity: INTEGER",
+    "    unit_price: DECIMAL(10,2)",
+    "    subtotal: DECIMAL(10,2)",
+    "    special_instructions: TEXT",
+], w=250, color='#922b21')
+
+pos['PAYMENT'] = entity(1250, 80, "PAYMENT", "payment_id: VARCHAR(36)", [
+    "FK  order_id: VARCHAR(36)",
+    "    amount: DECIMAL(10,2)",
+    "    method: ENUM",
+    "    status: ENUM",
+    "    transaction_ref: VARCHAR",
+    "    gateway_response: JSON",
+    "    paid_at: TIMESTAMP",
+], w=230, color='#784212')
+
+pos['DELIVERY'] = entity(1250, 450, "DELIVERY", "delivery_id: VARCHAR(36)", [
+    "FK  order_id: VARCHAR(36)",
+    "FK  agent_id: VARCHAR(36)",
+    "    status: ENUM",
+    "    assigned_at: TIMESTAMP",
+    "    picked_up_at: TIMESTAMP",
+    "    delivered_at: TIMESTAMP",
+    "    current_lat: DECIMAL",
+    "    current_lng: DECIMAL",
+], w=230, color='#1b4f72')
+
+pos['DELIVERY_AGENT'] = entity(940, 800, "DELIVERY_AGENT", "agent_id: VARCHAR(36)", [
+    "FK  user_id: VARCHAR(36)",
+    "    vehicle_type: VARCHAR(50)",
+    "    license_plate: VARCHAR(20)",
+    "    is_available: BOOLEAN",
+    "    rating: DECIMAL(2,1)",
+    "    total_deliveries: INTEGER",
+], w=250, color='#1b4f72')
+
+pos['REVIEW'] = entity(50, 740, "REVIEW", "review_id: VARCHAR(36)", [
+    "FK  customer_id: VARCHAR(36)",
+    "FK  restaurant_id: VARCHAR(36)",
+    "FK  order_id: VARCHAR(36)",
+    "    rating: TINYINT(1-5)",
+    "    comment: TEXT",
+    "    created_at: TIMESTAMP",
+], w=230, color='#2e4057')
+
+pos['NOTIFICATION'] = entity(640, 740, "NOTIFICATION", "notif_id: VARCHAR(36)", [
+    "FK  user_id: VARCHAR(36)",
+    "FK  order_id: VARCHAR(36)",
+    "    type: ENUM",
+    "    message: TEXT",
+    "    is_read: BOOLEAN",
+    "    sent_at: TIMESTAMP",
+], w=235, color='#2e4057')
+
+# Relationships
+rel_line(pos['USER']['bot'], pos['CUSTOMER']['top'], 'is-a', '1','1')
+rel_line(pos['CUSTOMER']['right'], pos['ORDER']['left'], 'places', '1','N')
+rel_line(pos['RESTAURANT']['right'], pos['ORDER']['left'], 'receives', '1','N', color='#27ae60')
+rel_line(pos['RESTAURANT']['bot'], pos['MENU_ITEM']['top'], 'has', '1','N', color='#27ae60')
+rel_line(pos['CART']['bot'], pos['CART_ITEM']['top'], 'contains', '1','N', color='#8e44ad')
+rel_line(pos['ORDER']['bot'], pos['ORDER_ITEM']['top'], 'includes', '1','N', color='#c0392b')
+rel_line(pos['ORDER']['right'], pos['PAYMENT']['left'], 'paid by', '1','1')
+rel_line(pos['ORDER']['right'], pos['DELIVERY']['left'], 'fulfilled by', '1','1', color='#1b4f72')
+rel_line(pos['DELIVERY_AGENT']['right'], pos['DELIVERY']['bot'], 'handles', '1','N', color='#1b4f72')
+rel_line(pos['CUSTOMER']['bot'], pos['REVIEW']['top'], 'writes', '1','N', color='#2e4057')
+rel_line(pos['USER']['bot'], pos['NOTIFICATION']['top'], 'receives', '1','N', color='#2e4057')
+rel_line(pos['MENU_ITEM']['right'], pos['ORDER_ITEM']['left'], 'ref', '1','N', color='#145a32')
+rel_line(pos['CUSTOMER']['right'], pos['CART']['left'], 'has', '1','1', color='#6c3483')
+
+# Legend
+lx=30; ly=H-58
+draw.rectangle([lx,ly-6,lx+500,ly+48], fill='white', outline='#ccc', width=1)
+draw.text((lx+8,ly), "Legend:", fill='#333', font=lf(11,bold=True))
+draw.text((lx+8,ly+18), "PK = Primary Key   FK = Foreign Key   ENUM = Enumeration   JSON = JSON object   1/N = Cardinality", fill='#333', font=lf(10))
+draw.text((lx+8,ly+36), "ENUM values - status: pending/accepted/preparing/ready/in_delivery/delivered/cancelled   role: customer/restaurant/agent/admin", fill='#666', font=lf(9))
+
+img.save('erdiagram.png', dpi=(200,200))
+print("ER diagram saved")
+PYEOF
+
+
+python3 << 'PYEOF'
+from PIL import Image, ImageDraw, ImageFont
+import math
+
+W, H = 1400, 1200
+FONT_PATH = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
+FONT_BOLD = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+
+def lf(size, bold=False):
+    try:
+        return ImageFont.truetype(FONT_BOLD if bold else FONT_PATH, size)
+    except:
+        return ImageFont.load_default()
+
+img = Image.new('RGB', (W, H), 'white')
+draw = ImageDraw.Draw(img)
+
+# Title bar
+draw.rectangle([0,0,W,50], fill='#1a1a2e')
+draw.text((W//2,25),"NDICHOW - Activity Diagram with Swimlanes (Order Placement & Delivery Flow)", fill='white', font=lf(18,bold=True), anchor='mm')
+
+# Swimlane columns
+LANES = ['Customer', 'NDICHOW\nSystem', 'Restaurant', 'Payment\nGateway', 'Delivery\nAgent']
+LANE_COLORS = ['#eaf4fb','#eafaf1','#fef9e7','#fdf2f8','#f0f0f0']
+LANE_HEADER_COLORS = ['#2980b9','#27ae60','#f39c12','#8e44ad','#7f8c8d']
+N = len(LANES)
+TOP = 50
+LANE_W = (W - 0) // N
+HEADER_H = 50
+
+# Draw lanes
+for i, (lane, lc, hc) in enumerate(zip(LANES, LANE_COLORS, LANE_HEADER_COLORS)):
+    x = i * LANE_W
+    draw.rectangle([x, TOP, x+LANE_W, H], fill=lc, outline='#bdc3c7', width=1)
+    draw.rectangle([x, TOP, x+LANE_W, TOP+HEADER_H], fill=hc)
+    # Lane label
+    for j, part in enumerate(lane.split('\n')):
+        draw.text((x+LANE_W//2, TOP+15+j*18), part, fill='white', font=lf(14,bold=True), anchor='mm')
+
+# Lane centers
+lc_x = [i*LANE_W + LANE_W//2 for i in range(N)]
+[cust, sys_, rest, pay, del_] = lc_x
+
+# Helper functions
+def act_box(x, y, text, w=160, h=34, color='#fff', border='#2c3e50', lines=None):
+    draw.rounded_rectangle([x-w//2, y-h//2, x+w//2, y+h//2], radius=8, fill=color, outline=border, width=2)
+    if lines:
+        for i,l in enumerate(lines):
+            offset=(i-(len(lines)-1)/2)*14
+            draw.text((x, y+offset), l, fill='#1a1a2e', font=lf(11), anchor='mm')
+    else:
+        draw.text((x, y), text, fill='#1a1a2e', font=lf(11), anchor='mm')
+
+def decision(x, y, text, w=130, h=40):
+    draw.polygon([(x,y-h//2),(x+w//2,y),(x,y+h//2),(x-w//2,y)], fill='#fdebd0', outline='#e67e22', width=2)
+    parts = text.split('\n')
+    for i,p in enumerate(parts):
+        offset=(i-(len(parts)-1)/2)*14
+        draw.text((x,y+offset), p, fill='#1a1a2e', font=lf(10), anchor='mm')
+
+def start_node(x, y, r=14):
+    draw.ellipse([x-r,y-r,x+r,y+r], fill='#1a1a2e')
+
+def end_node(x, y, r=14):
+    draw.ellipse([x-r-4,y-r-4,x+r+4,y+r+4], outline='#1a1a2e', width=3)
+    draw.ellipse([x-r,y-r,x+r,y+r], fill='#1a1a2e')
+
+def arr(x1,y1,x2,y2,label='',color='#2c3e50'):
+    draw.line([(x1,y1),(x2,y2)],fill=color,width=2)
+    angle=math.atan2(y2-y1,x2-x1)
+    sz=10
+    ax1=x2-sz*math.cos(angle-0.4); ay1=y2-sz*math.sin(angle-0.4)
+    ax2=x2-sz*math.cos(angle+0.4); ay2=y2-sz*math.sin(angle+0.4)
+    draw.polygon([(x2,y2),(ax1,ay1),(ax2,ay2)],fill=color)
+    if label:
+        mx=(x1+x2)//2; my=(y1+y2)//2
+        draw.text((mx+5,my-8),label,fill='#888',font=lf(10))
+
+def fork_bar(x, y, w=400):
+    draw.rectangle([x-w//2, y-4, x+w//2, y+4], fill='#1a1a2e')
+
+# Y positions (flow)
+Y = {
+    'start': 125,
+    'browse': 175,
+    'select': 230,
+    'cart': 285,
+    'checkout': 335,
+    'auth_check': 395,
+    'login': 455,
+    'confirm': 520,
+    'pay_init': 580,
+    'pay_proc': 640,
+    'pay_dec': 700,
+    'pay_fail': 760,
+    'notify_rest': 810,
+    'rest_dec': 870,
+    'prepare': 940,
+    'fork1': 1000,
+    'assign': 1050,
+    'update_status': 1050,
+    'deliver_dec': 1100,
+    'delivered': 1155,
+    'end': 1155,
+}
+
+# --- FLOW ---
+# Start
+start_node(cust, Y['start'])
+arr(cust, Y['start']+14, cust, Y['browse']-17)
+
+act_box(cust, Y['browse'], "Browse Restaurants", color='#d6eaf8')
+arr(cust, Y['browse']+17, cust, Y['select']-17)
+
+act_box(cust, Y['select'], "Select Items / Menu", color='#d6eaf8')
+arr(cust, Y['select']+17, cust, Y['cart']-17)
+
+act_box(cust, Y['cart'], "Add to Cart", color='#d6eaf8')
+arr(cust, Y['cart']+17, cust, Y['checkout']-17)
+
+act_box(cust, Y['checkout'], "Proceed to Checkout", color='#d6eaf8')
+arr(cust, Y['checkout']+17, cust, Y['auth_check']-20)
+
+# Auth decision
+decision(cust, Y['auth_check'], "Logged In?")
+# Yes branch -> confirm order
+arr(cust+65, Y['auth_check'], sys_-80, Y['auth_check'], label='Yes')
+act_box(sys_, Y['auth_check'], "Validate Session", color='#d5f5e3')
+arr(sys_, Y['auth_check']+17, sys_, Y['confirm']-17)
+
+# No branch -> login
+arr(cust, Y['auth_check']+20, cust, Y['login']-17, label='No')
+act_box(cust, Y['login'], "Login / Register", color='#d6eaf8')
+arr(cust+80, Y['login'], sys_-80, Y['auth_check']+5)
+
+act_box(sys_, Y['confirm'], "Generate Order\nSummary", color='#d5f5e3', lines=["Generate Order","Summary"])
+arr(sys_, Y['confirm']+17, sys_, Y['pay_init']-17)
+# Arrow back from customer confirm
+arr(cust, Y['auth_check']+20, cust, Y['login']-17)
+# Customer confirms order
+act_box(cust, Y['confirm'], "Confirm Order", color='#d6eaf8')
+arr(cust+80, Y['confirm'], sys_-80, Y['confirm'])
+
+# Payment init
+act_box(sys_, Y['pay_init'], "Initiate Payment", color='#d5f5e3')
+arr(sys_+80, Y['pay_init'], pay-80, Y['pay_init'])
+
+# Payment gateway process
+act_box(pay, Y['pay_init'], "Receive Payment\nRequest", color='#f9ebea', lines=["Receive Payment","Request"])
+arr(pay, Y['pay_init']+17, pay, Y['pay_proc']-17)
+act_box(pay, Y['pay_proc'], "Process Transaction", color='#f9ebea')
+arr(pay, Y['pay_proc']+17, pay, Y['pay_dec']-20)
+
+# Payment decision
+decision(pay, Y['pay_dec'], "Payment\nSuccessful?")
+arr(pay, Y['pay_dec']+20, pay, Y['pay_fail']-17, label='No')
+act_box(pay, Y['pay_fail'], "Send Failure\nNotification", color='#f9ebea', lines=["Send Failure","Notification"])
+arr(pay-65, Y['pay_fail'], cust+80, Y['pay_fail'])
+act_box(cust, Y['pay_fail'], "Retry / Cancel", color='#d6eaf8')
+
+# Payment success
+arr(pay-65, Y['pay_dec'], sys_+80, Y['pay_dec'], label='Yes')
+act_box(sys_, Y['pay_dec'], "Update Order Status\n(Paid)", color='#d5f5e3', lines=["Update Order","Status (Paid)"])
+arr(sys_, Y['pay_dec']+20, sys_, Y['notify_rest']-17)
+arr(sys_+80, Y['notify_rest'], rest-80, Y['notify_rest'])
+act_box(sys_, Y['notify_rest'], "Notify Restaurant", color='#d5f5e3')
+
+# Restaurant receives
+act_box(rest, Y['notify_rest'], "Receive Order\nNotification", color='#fdebd0', lines=["Receive Order","Notification"])
+arr(rest, Y['notify_rest']+17, rest, Y['rest_dec']-20)
+decision(rest, Y['rest_dec'], "Accept\nOrder?")
+
+arr(rest-65, Y['rest_dec'], sys_+80, Y['rest_dec'], label='No')
+# reject path
+act_box(sys_, Y['rest_dec'], "Notify Customer &\nRefund", color='#d5f5e3', lines=["Notify Customer","& Refund"])
+
+arr(rest, Y['rest_dec']+20, rest, Y['prepare']-17, label='Yes')
+act_box(rest, Y['prepare'], "Prepare Food", color='#fdebd0')
+arr(rest, Y['prepare']+17, rest, Y['fork1']-4)
+
+# Fork bar for parallel
+fork_bar(W//2 - 50, Y['fork1'], w=800)
+arr(sys_, Y['rest_dec']+20, sys_, Y['fork1']-4)
+arr(sys_, Y['fork1']+4, sys_, Y['update_status']-17)
+arr(del_-10, Y['fork1']+4, del_-10, Y['assign']-17)
+
+act_box(sys_, Y['update_status'], "Track & Update\nOrder Status", color='#d5f5e3', lines=["Track & Update","Order Status"])
+act_box(del_, Y['assign'], "Receive Delivery\nAssignment", color='#e8e8e8', lines=["Receive Delivery","Assignment"])
+arr(del_, Y['assign']+17, del_, Y['deliver_dec']-20)
+
+decision(del_, Y['deliver_dec'], "Food Ready\nfor Pickup?")
+act_box(del_, Y['delivered'], "Pick Up & Deliver", color='#e8e8e8')
+arr(del_, Y['deliver_dec']+20, del_, Y['delivered']-17, label='Yes')
+
+# End
+arr(del_-10, Y['delivered']+17, del_-10, Y['end']-14)
+end_node(del_-10, Y['end'])
+
+arr(cust, Y['delivered']+17, cust, Y['end']-14)
+act_box(cust, Y['delivered'], "Rate & Review", color='#d6eaf8')
+arr(del_-10, Y['delivered']+5, cust+80, Y['delivered'])
+
+img.save('activity.png', dpi=(200,200))
+print("Activity diagram saved")
+PYEOF
+
+
+python3 << 'PYEOF'
+from PIL import Image, ImageDraw, ImageFont
+import math
+
+W, H = 1500, 1050
+FONT_PATH = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
+FONT_BOLD = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+MONO = "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf"
+
+def lf(size, bold=False, mono=False):
+    try:
+        path = MONO if mono else (FONT_BOLD if bold else FONT_PATH)
+        return ImageFont.truetype(path, size)
+    except:
+        return ImageFont.load_default()
+
+img = Image.new('RGB', (W, H), '#f8f9fa')
+draw = ImageDraw.Draw(img)
+
+# Title
+draw.rectangle([0,0,W,50], fill='#1a1a2e')
+draw.text((W//2, 25), "NDICHOW Food Ordering App - Class Diagram", fill='white', font=lf(20, bold=True), anchor='mm')
+
+HEADER_BG = '#2c3e50'
+HEADER_FG = 'white'
+ATTR_BG = '#ffffff'
+METH_BG = '#f0f4f8'
+BORDER = '#2c3e50'
+
+def draw_class(x, y, name, attributes, methods, w=220):
+    # Calculate heights
+    attr_h = max(len(attributes)*20 + 10, 30)
+    meth_h = max(len(methods)*20 + 10, 30)
+    header_h = 30
+    total_h = header_h + attr_h + meth_h
+
+    # Header
+    draw.rectangle([x, y, x+w, y+header_h], fill=HEADER_BG, outline=BORDER, width=2)
+    draw.text((x+w//2, y+header_h//2), name, fill=HEADER_FG, font=lf(13, bold=True), anchor='mm')
+
+    # Attributes section
+    draw.rectangle([x, y+header_h, x+w, y+header_h+attr_h], fill=ATTR_BG, outline=BORDER, width=2)
+    for i, attr in enumerate(attributes):
+        draw.text((x+8, y+header_h+8+i*20), attr, fill='#1a1a2e', font=lf(11, mono=True))
+
+    # Methods section
+    draw.rectangle([x, y+header_h+attr_h, x+w, y+total_h], fill=METH_BG, outline=BORDER, width=2)
+    for i, m in enumerate(methods):
+        draw.text((x+8, y+header_h+attr_h+8+i*20), m, fill='#154360', font=lf(11, mono=True))
+
+    return x+w//2, y, x+w//2, y+total_h, x, y+total_h//2, x+w, y+total_h//2, total_h
+
+def conn(x1,y1,x2,y2,style='assoc',label='',mult1='',mult2=''):
+    # Line
+    if style == 'dashed':
+        dx=x2-x1; dy=y2-y1; length=math.sqrt(dx*dx+dy*dy)
+        if length>0:
+            steps=max(int(length/8),1)
+            for i in range(0,steps,2):
+                sx=x1+dx*i/steps; sy=y1+dy*i/steps
+                ex=x1+dx*min(i+1,steps)/steps; ey=y1+dy*min(i+1,steps)/steps
+                draw.line([(sx,sy),(ex,ey)],fill='#7f8c8d',width=2)
+    else:
+        draw.line([(x1,y1),(x2,y2)],fill='#2c3e50',width=2)
+    
+    # Arrow
+    angle=math.atan2(y2-y1,x2-x1)
+    sz=12
+    if style in ('inherit',):
+        # Open triangle
+        ax1=x2-sz*math.cos(angle-0.4); ay1=y2-sz*math.sin(angle-0.4)
+        ax2=x2-sz*math.cos(angle+0.4); ay2=y2-sz*math.sin(angle+0.4)
+        draw.polygon([(x2,y2),(ax1,ay1),(ax2,ay2)],outline='#2c3e50',fill='white')
+    elif style in ('compose','aggr'):
+        # Diamond
+        bx=x1+sz*math.cos(angle); by=y1+sz*math.sin(angle)
+        dx2=x1+sz*2*math.cos(angle); dy2=y1+sz*2*math.sin(angle)
+        px1=x1+sz//2*math.cos(angle+1.57); py1=y1+sz//2*math.sin(angle+1.57)
+        px2=x1+sz//2*math.cos(angle-1.57); py2=y1+sz//2*math.sin(angle-1.57)
+        fill='#2c3e50' if style=='compose' else 'white'
+        draw.polygon([(x1,y1),(px1,py1),(bx,by),(px2,py2)],fill=fill,outline='#2c3e50')
+    else:
+        ax1=x2-sz*math.cos(angle-0.4); ay1=y2-sz*math.sin(angle-0.4)
+        ax2=x2-sz*math.cos(angle+0.4); ay2=y2-sz*math.sin(angle+0.4)
+        draw.polygon([(x2,y2),(ax1,ay1),(ax2,ay2)],fill='#2c3e50')
+    
+    if label:
+        mx=(x1+x2)//2; my=(y1+y2)//2
+        draw.text((mx+5,my-12),label,fill='#8e44ad',font=lf(10))
+    if mult1:
+        draw.text((x1+12,y1-14),mult1,fill='#c0392b',font=lf(10))
+    if mult2:
+        draw.text((x2-30,y2-14),mult2,fill='#c0392b',font=lf(10))
+
+# Class positions and content
+classes = {
+    'User':        (30,  80,  ["- userId: String","- name: String","- email: String","- phone: String","- address: String","- passwordHash: String","- role: Enum"],
+                              ["+ register()","+ login()","+ updateProfile()","+ logout()"]),
+    'Customer':    (30,  430, ["- loyaltyPoints: Integer","- defaultAddress: String","- paymentMethods: List"],
+                              ["+ placeOrder()","+ trackOrder()","+ rateDelivery()","+ viewHistory()"]),
+    'Restaurant':  (280, 80,  ["- restaurantId: String","- name: String","- cuisine: String","- rating: Float","- openHours: String","- isActive: Boolean"],
+                              ["+ updateMenu()","+ acceptOrder()","+ rejectOrder()","+ updateStatus()"]),
+    'MenuItem':    (280, 430, ["- itemId: String","- name: String","- description: String","- price: Float","- category: String","- isAvailable: Boolean","- imageUrl: String"],
+                              ["+ updateAvailability()","+ updatePrice()"]),
+    'Order':       (570, 80,  ["- orderId: String","- customerId: String","- restaurantId: String","- status: Enum","- totalAmount: Float","- deliveryAddress: String","- createdAt: DateTime","- notes: String"],
+                              ["+ calculateTotal()","+ updateStatus()","+ cancel()","+ getEstimatedTime()"]),
+    'OrderItem':   (570, 450, ["- orderItemId: String","- orderId: String","- menuItemId: String","- quantity: Integer","- unitPrice: Float","- specialInstructions: String"],
+                              ["+ getSubtotal()"]),
+    'Payment':     (860, 80,  ["- paymentId: String","- orderId: String","- amount: Float","- method: Enum","- status: Enum","- transactionRef: String","- paidAt: DateTime"],
+                              ["+ processPayment()","+ refund()","+ generateReceipt()"]),
+    'Delivery':    (860, 420, ["- deliveryId: String","- orderId: String","- agentId: String","- status: Enum","- assignedAt: DateTime","- deliveredAt: DateTime","- currentLocation: String"],
+                              ["+ assignAgent()","+ updateLocation()","+ confirmDelivery()"]),
+    'DelivAgent':  (1150,80,  ["- agentId: String","- name: String","- phone: String","- vehicleType: String","- isAvailable: Boolean","- rating: Float"],
+                              ["+ acceptDelivery()","+ updateStatus()","+ updateLocation()"]),
+    'Review':      (1150,420, ["- reviewId: String","- customerId: String","- restaurantId: String","- rating: Integer","- comment: String","- createdAt: DateTime"],
+                              ["+ submitReview()","+ editReview()"]),
+    'Cart':        (1150,680, ["- cartId: String","- customerId: String","- restaurantId: String","- items: List","- createdAt: DateTime"],
+                              ["+ addItem()","+ removeItem()","+ clearCart()","+ getTotal()"]),
+}
+
+positions = {}
+for name, (x, y, attrs, meths) in classes.items():
+    w = 240 if name in ('Order','MenuItem','Payment') else 220
+    result = draw_class(x, y, name, attrs, meths, w=w)
+    positions[name] = {'top':(result[0],result[1]),'bot':(result[2],result[3]),
+                       'left':(result[4],result[5]),'right':(result[6],result[7]),'h':result[7]}
+
+# Draw relationships
+# User -> Customer (inheritance)
+conn(positions['Customer']['top'][0], positions['Customer']['top'][1],
+     positions['User']['bot'][0], positions['User']['bot'][1], style='inherit')
+
+# User -> Restaurant (inheritance) - approximate
+conn(positions['Restaurant']['left'][0], positions['Restaurant']['left'][1],
+     positions['User']['right'][0], positions['User']['right'][1], style='inherit')
+
+# Customer 1..* Order
+conn(positions['Customer']['right'][0], positions['Customer']['right'][1],
+     positions['Order']['left'][0], positions['Order']['left'][1], style='assoc', label='places', mult1='1', mult2='0..*')
+
+# Restaurant 1..* Order
+conn(positions['Restaurant']['right'][0], positions['Restaurant']['right'][1]+30,
+     positions['Order']['left'][0], positions['Order']['left'][1]+30, style='assoc', label='receives', mult1='1', mult2='0..*')
+
+# Order 1..* OrderItem (composition)
+conn(positions['Order']['bot'][0], positions['Order']['bot'][1],
+     positions['OrderItem']['top'][0], positions['OrderItem']['top'][1], style='compose', label='contains', mult1='1', mult2='1..*')
+
+# Order 1-1 Payment
+conn(positions['Order']['right'][0], positions['Order']['right'][1],
+     positions['Payment']['left'][0], positions['Payment']['left'][1], style='assoc', label='has', mult1='1', mult2='1')
+
+# Order 1-1 Delivery
+conn(positions['Payment']['bot'][0]+20, positions['Payment']['bot'][1],
+     positions['Delivery']['top'][0]+20, positions['Delivery']['top'][1], style='assoc', label='triggers', mult1='1', mult2='1')
+
+# DelivAgent 1..* Delivery
+conn(positions['DelivAgent']['bot'][0], positions['DelivAgent']['bot'][1],
+     positions['Delivery']['top'][0]+40, positions['Delivery']['top'][1], style='assoc', label='handles', mult1='1', mult2='0..*')
+
+# Restaurant 1..* MenuItem (composition)
+conn(positions['Restaurant']['bot'][0], positions['Restaurant']['bot'][1],
+     positions['MenuItem']['top'][0], positions['MenuItem']['top'][1], style='compose', label='offers', mult1='1', mult2='1..*')
+
+# MenuItem - OrderItem
+conn(positions['MenuItem']['right'][0], positions['MenuItem']['right'][1],
+     positions['OrderItem']['left'][0], positions['OrderItem']['left'][1], style='assoc', label='ref', mult1='1', mult2='0..*')
+
+# Customer - Cart
+conn(positions['Customer']['bot'][0]+20, positions['Customer']['bot'][1],
+     positions['Cart']['top'][0]-20, positions['Cart']['top'][1]-15, style='assoc', label='has', mult1='1', mult2='1')
+
+# Customer - Review
+conn(positions['Customer']['bot'][0]-10, positions['Customer']['bot'][1],
+     positions['Review']['top'][0]-30, positions['Review']['top'][1]-20, style='assoc', label='writes', mult1='1', mult2='0..*')
+
+# Legend
+lx=30; ly=H-110
+draw.rectangle([lx,ly,lx+440,ly+100], fill='white', outline='#ccc', width=1)
+draw.text((lx+8, ly+6), "Legend:", fill='#333', font=lf(11, bold=True))
+draw.line([(lx+8,ly+25),(lx+50,ly+25)], fill='#2c3e50', width=2)
+draw.polygon([(lx+50,ly+25),(lx+38,ly+20),(lx+38,ly+30)], fill='white', outline='#2c3e50')
+draw.text((lx+55,ly+25), "Inheritance (is-a)", fill='#333', font=lf(10), anchor='lm')
+draw.line([(lx+8,ly+43),(lx+50,ly+43)], fill='#2c3e50', width=2)
+draw.polygon([(lx+8,ly+43),(lx+16,ly+38),(lx+24,ly+43),(lx+16,ly+48)], fill='#2c3e50')
+draw.text((lx+55,ly+43), "Composition (filled diamond)", fill='#333', font=lf(10), anchor='lm')
+draw.line([(lx+8,ly+61),(lx+50,ly+61)], fill='#2c3e50', width=2)
+draw.polygon([(lx+50,ly+61),(lx+40,ly+56),(lx+40,ly+66)], fill='#2c3e50')
+draw.text((lx+55,ly+61), "Association (arrow)", fill='#333', font=lf(10), anchor='lm')
+draw.text((lx+8,ly+79), "1, 1..*, 0..* = Multiplicity indicators", fill='#c0392b', font=lf(10))
+
+img.save('classdiag.png', dpi=(200,200))
+print("Class diagram saved")
+PYEOF
+
+
+
+python3 << 'PYEOF'
+from PIL import Image, ImageDraw, ImageFont
+import math
+
+W, H = 1400, 900
+FONT_PATH = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
+FONT_BOLD = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+
+def load_font(size, bold=False):
+    try:
+        return ImageFont.truetype(FONT_BOLD if bold else FONT_PATH, size)
+    except:
+        return ImageFont.load_default()
+
+img = Image.new('RGB', (W, H), 'white')
+draw = ImageDraw.Draw(img)
+
+title_font = load_font(22, bold=True)
+label_font = load_font(14)
+small_font = load_font(12)
+actor_font = load_font(13, bold=True)
+
+# Title
+draw.text((W//2, 18), "NDICHOW Food Ordering App - Use Case Diagram", fill='#1a1a2e', font=title_font, anchor='mm')
+draw.line([(40, 38), (W-40, 38)], fill='#1a1a2e', width=2)
+
+# System boundary
+sys_x, sys_y, sys_w, sys_h = 220, 60, 960, 800
+draw.rectangle([sys_x, sys_y, sys_x+sys_w, sys_y+sys_h], outline='#2c3e50', width=3)
+draw.text((sys_x + sys_w//2, sys_y + 16), "NDICHOW System", fill='#2c3e50', font=load_font(16, bold=True), anchor='mm')
+
+# Colors
+UC_FILL = '#d6eaf8'
+UC_OUTLINE = '#2980b9'
+
+def draw_actor(x, y, label, sublabel=None):
+    # Head
+    draw.ellipse([x-18, y-60, x+18, y-24], outline='#1a1a2e', width=2, fill='#f0f0f0')
+    # Body
+    draw.line([(x, y-24), (x, y+10)], fill='#1a1a2e', width=2)
+    # Arms
+    draw.line([(x-28, y-10), (x+28, y-10)], fill='#1a1a2e', width=2)
+    # Legs
+    draw.line([(x, y+10), (x-22, y+40)], fill='#1a1a2e', width=2)
+    draw.line([(x, y+10), (x+22, y+40)], fill='#1a1a2e', width=2)
+    # Label
+    draw.text((x, y+50), label, fill='#1a1a2e', font=actor_font, anchor='mm')
+    if sublabel:
+        draw.text((x, y+66), sublabel, fill='#555', font=small_font, anchor='mm')
+
+def draw_usecase(x, y, w, h, text, lines=None):
+    draw.ellipse([x-w//2, y-h//2, x+w//2, y+h//2], fill=UC_FILL, outline=UC_OUTLINE, width=2)
+    if lines:
+        for i, l in enumerate(lines):
+            offset = (i - (len(lines)-1)/2) * 15
+            draw.text((x, y+offset), l, fill='#1a1a2e', font=label_font, anchor='mm')
+    else:
+        draw.text((x, y), text, fill='#1a1a2e', font=label_font, anchor='mm')
+
+def arrow(x1,y1,x2,y2,color='#555',style='solid',label=None):
+    draw.line([(x1,y1),(x2,y2)], fill=color, width=2)
+    # Arrow head
+    angle = math.atan2(y2-y1, x2-x1)
+    size = 10
+    ax1 = x2 - size*math.cos(angle-0.4)
+    ay1 = y2 - size*math.sin(angle-0.4)
+    ax2 = x2 - size*math.cos(angle+0.4)
+    ay2 = y2 - size*math.sin(angle+0.4)
+    draw.polygon([(x2,y2),(ax1,ay1),(ax2,ay2)], fill=color)
+    if label:
+        mx, my = (x1+x2)//2, (y1+y2)//2
+        draw.text((mx, my-10), label, fill='#666', font=small_font, anchor='mm')
+
+def dash_line(x1,y1,x2,y2,color='#888',label=None):
+    # Dashed line
+    dx = x2-x1; dy = y2-y1
+    length = math.sqrt(dx*dx+dy*dy)
+    if length == 0: return
+    steps = int(length / 10)
+    for i in range(0, steps, 2):
+        sx = x1 + dx*i/steps; sy = y1 + dy*i/steps
+        ex = x1 + dx*min(i+1,steps)/steps; ey = y1 + dy*min(i+1,steps)/steps
+        draw.line([(sx,sy),(ex,ey)], fill=color, width=2)
+    if label:
+        mx, my = (x1+x2)//2, (y1+y2)//2
+        draw.text((mx+5, my-8), label, fill='#666', font=small_font, anchor='mm')
+
+# Actors
+# Customer (left)
+draw_actor(100, 320, "Customer")
+# Restaurant (right)
+draw_actor(1300, 320, "Restaurant")
+# Delivery Agent (right)
+draw_actor(1300, 620, "Delivery Agent")
+# Admin (left bottom)
+draw_actor(100, 620, "Admin")
+
+# Use cases - column 1 (customer-facing)
+uc = [
+    (430, 120, 170, 45, "Register / Login"),
+    (430, 210, 170, 45, "Browse Restaurants"),
+    (430, 300, 170, 45, "Search & Filter Menu"),
+    (430, 390, 170, 45, "Add Items to Cart"),
+    (430, 480, 170, 45, "Place Order"),
+    (430, 570, 170, 45, "Make Payment"),
+    (430, 660, 170, 45, "Track Order"),
+    (430, 750, 170, 45, "Rate & Review"),
+]
+
+# Use cases - column 2 (system/shared)
+uc2 = [
+    (700, 120, 160, 45, "Manage Profile"),
+    (700, 210, 160, 45, "View Order History"),
+    (700, 300, 160, 45, "Receive Notifications"),
+    (700, 390, 160, 45, "Manage Menu"),
+    (700, 480, 160, 45, "Accept/Reject Order"),
+    (700, 570, 160, 45, "Update Order Status"),
+    (700, 660, 160, 45, "Assign Delivery"),
+    (700, 750, 160, 45, "Generate Reports"),
+]
+
+# Column 3 (admin/restaurant)
+uc3 = [
+    (970, 210, 160, 45, "Manage Restaurants"),
+    (970, 390, 160, 45, "Process Payment"),
+    (970, 480, 160, 45, "Handle Disputes"),
+    (970, 570, 160, 45, "View Analytics"),
+    (970, 750, 160, 45, "Manage Deliveries"),
+]
+
+for (x,y,w,h,t) in uc:
+    draw_usecase(x,y,w,h,t)
+for (x,y,w,h,t) in uc2:
+    draw_usecase(x,y,w,h,t)
+for (x,y,w,h,t) in uc3:
+    draw_usecase(x,y,w,h,t)
+
+# Customer associations
+cust_x = 100
+for (x,y,w,h,t) in uc:
+    arrow(cust_x+28, 320-10+(y-320)*0.3, x-w//2, y, '#2c3e50')
+
+# Restaurant associations
+rest_x = 1300
+for (x,y,w,h,t) in [(700,390,160,45,""),(700,480,160,45,""),(700,570,160,45,""),(970,210,160,45,""),(970,390,160,45,"")]:
+    arrow(rest_x-28, 320, x+w//2, y, '#2c3e50')
+
+# Delivery agent associations
+for (x,y,w,h,t) in [(700,570,160,45,""),(700,660,160,45,""),(970,750,160,45,"")]:
+    arrow(rest_x-28, 620, x+w//2, y, '#2c3e50')
+
+# Admin associations
+for (x,y,w,h,t) in [(970,210,160,45,""),(970,390,160,45,""),(970,480,160,45,""),(970,570,160,45,""),(700,750,160,45,"")]:
+    arrow(cust_x+28, 620, x-w//2, y, '#2c3e50')
+
+# Include/extend relationships
+dash_line(430,570-22,430,480+22,'#c0392b','<<include>>')
+draw.text((450, 525), "<<include>>", fill='#c0392b', font=small_font, anchor='lm')
+
+dash_line(700,300-22,700,210+22,'#27ae60')
+draw.text((710, 252), "<<include>>", fill='#27ae60', font=small_font, anchor='lm')
+
+# Legend
+lx, ly = 30, 830
+draw.rectangle([lx, ly-15, lx+320, ly+50], outline='#ccc', width=1, fill='#fafafa')
+draw.text((lx+8, ly-8), "Legend:", fill='#333', font=load_font(12, bold=True))
+draw.line([(lx+8, ly+8), (lx+40, ly+8)], fill='#2c3e50', width=2)
+draw.text((lx+48, ly+8), "Association", fill='#333', font=small_font, anchor='lm')
+# dashed
+for i in range(0, 32, 6):
+    draw.line([(lx+8+i, ly+28), (lx+8+i+4, ly+28)], fill='#c0392b', width=2)
+draw.text((lx+48, ly+28), "<<include>> / <<extend>>", fill='#333', font=small_font, anchor='lm')
+
+img.save('usecase.png', dpi=(200,200))
+print("Use case diagram saved")
+PYEOF
